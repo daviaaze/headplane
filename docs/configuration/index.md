@@ -155,3 +155,37 @@ http:
         accessControlMaxAge: 100
         addVaryHeader: true
 ```
+
+### Opening registration links in Headplane
+
+To let an administrator open the registration URL printed by `tailscale up`
+without copying its key, add a proxy router matching `GET` requests to exactly
+`/register` and to `/register/…`. Rewrite those paths to `/admin/register`
+and `/admin/register/…` and route them to Headplane, preserving the query
+string. Use your Headplane prefix in place of `/admin` if you built it with a
+different one. Leave the rest of Headscale's routes, including `/oidc`,
+untouched.
+
+With Traefik's file provider, the router and middleware can be added to the
+setup above like this:
+
+```yaml
+http:
+  routers:
+    headplane-register:
+      rule: "Host(`headscale.tale.me`) && Method(`GET`) && (Path(`/register`) || PathPrefix(`/register/`))"
+      service: "headplane"
+      middlewares:
+        - "headplane-register"
+
+  middlewares:
+    headplane-register:
+      addPrefix:
+        prefix: "/admin"
+```
+
+Use this router for the Headplane approval flow, not alongside Headscale's
+own browser-based registration on the same URL. Headplane opens its sign-in
+screen if needed and shows a confirmation dialog after login. A user with
+permission to register machines still has to select an owner and confirm.
+Avoid logging registration URLs, which contain the node's registration key.

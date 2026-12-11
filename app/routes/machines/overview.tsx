@@ -1,6 +1,6 @@
 import { ChevronDown, ChevronUp, Info, X } from "lucide-react";
 import { useMemo, useState } from "react";
-import { useSearchParams } from "react-router";
+import { data, useSearchParams, type HeadersFunction } from "react-router";
 
 import Code from "~/components/code";
 import Input from "~/components/input";
@@ -33,6 +33,7 @@ import MachineRow from "./components/machine-row";
 import NewMachine from "./dialogs/new";
 import { useMachineFilterParams } from "./hooks/use-machine-filter-params";
 import { machineAction } from "./machine-actions";
+import { registrationCookie } from "./registration-cookie";
 
 export async function loader({ request, context }: Route.LoaderArgs) {
   const agentsFeature = context.get(agentsContext);
@@ -52,6 +53,21 @@ export async function loader({ request, context }: Route.LoaderArgs) {
   }
 
   const writablePermission = auth.can(principal, Capabilities.write_machines);
+  const cookie = registrationCookie(config);
+  const registrationKey: unknown = await cookie.parse(request.headers.get("Cookie"));
+  const registrationHeaders =
+    typeof registrationKey === "string"
+      ? {
+          "Cache-Control": "no-store",
+          "Set-Cookie": await cookie.serialize("", { maxAge: 0 }),
+        }
+      : undefined;
+  if (registrationHeaders && !writablePermission) {
+    throw data("You don't have permission to register machines.", {
+      status: 403,
+      headers: registrationHeaders,
+    });
+  }
 
   const { api } = await getRequestApi(request);
   const [nodesSnap, usersSnap] = await Promise.all([
@@ -75,7 +91,7 @@ export async function loader({ request, context }: Route.LoaderArgs) {
   const supportsDisablingKeyExpiry = headscale.capabilities.keyExpiryCanBeDisabled;
   const agentSync = agents?.lastSync();
 
-  return {
+  const machines = {
     agent: agentSync
       ? {
           syncedAt: agentSync.syncedAt?.toISOString() ?? null,
@@ -92,13 +108,17 @@ export async function loader({ request, context }: Route.LoaderArgs) {
     populatedNodes,
     preAuth: auth.can(principal, Capabilities.generate_authkeys),
     publicServer: config.headscale.public_url,
+    registrationKey: typeof registrationKey === "string" ? registrationKey : undefined,
     server: config.headscale.url,
     supportsNodeOwnerChange: supportsNodeOwnerChange,
     supportsDisablingKeyExpiry: supportsDisablingKeyExpiry,
     users,
     writable: writablePermission,
   };
+  return registrationHeaders ? data(machines, { headers: registrationHeaders }) : machines;
 }
+
+export const headers: HeadersFunction = ({ loaderHeaders }) => loaderHeaders;
 
 export const action = machineAction;
 
@@ -253,6 +273,7 @@ export default function Page({ loaderData }: Route.ComponentProps) {
         <NewMachine
           disabledKeys={loaderData.preAuth ? [] : ["pre-auth"]}
           isDisabled={!loaderData.writable}
+          registrationKey={loaderData.registrationKey}
           server={loaderData.publicServer ?? loaderData.server}
           users={loaderData.users}
         />

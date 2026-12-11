@@ -25,12 +25,15 @@ export interface NewMachineProps {
   users: User[];
   isDisabled?: boolean;
   disabledKeys?: string[];
+  registrationKey?: string;
 }
 
 export default function NewMachine(data: NewMachineProps) {
-  const [pushDialog, setPushDialog] = useState(false);
+  const [pushDialog, setPushDialog] = useState(Boolean(data.registrationKey));
+  const [registrationKey, setRegistrationKey] = useState(data.registrationKey);
   const form = useForm({
     schema: registerSchema,
+    defaultValues: { register_key: data.registrationKey ?? "" },
     validate: (values) =>
       normalizeRegistrationKey(String(values.register_key ?? ""))
         ? undefined
@@ -43,19 +46,38 @@ export default function NewMachine(data: NewMachineProps) {
 
   return (
     <>
-      <Dialog isOpen={pushDialog} onOpenChange={setPushDialog}>
+      <Dialog
+        isOpen={pushDialog}
+        onOpenChange={(open) => {
+          if (!open && registrationKey) {
+            setRegistrationKey(undefined);
+            form.setValue("register_key", "");
+          }
+          setPushDialog(open);
+        }}
+      >
         <DialogPanel isDisabled={!form.canSubmit}>
           <Title>Register Machine Key</Title>
-          <Text>The machine key is given when you run the following command on your device:</Text>
-          <CodeBlock className="mb-4">{`tailscale up --login-server=${data.server}`}</CodeBlock>
+          <Text>
+            {registrationKey
+              ? "Choose who will own this device, then confirm to connect it to the network."
+              : "The machine key is given when you run the following command on your device:"}
+          </Text>
           <input name="action_id" type="hidden" value="register" />
-          <Input
-            {...form.field("register_key")}
-            required
-            label="Machine Key"
-            placeholder="hskey-authreq-XXXXXXXXXXXXXXXXXXXXXXXX"
-            description="Paste the registration URL or full key shown by tailscale up."
-          />
+          {registrationKey ? (
+            <input name="register_key" type="hidden" value={registrationKey} />
+          ) : (
+            <>
+              <CodeBlock className="mb-4">{`tailscale up --login-server=${data.server}`}</CodeBlock>
+              <Input
+                {...form.field("register_key")}
+                required
+                label="Machine Key"
+                placeholder="hskey-authreq-XXXXXXXXXXXXXXXXXXXXXXXX"
+                description="Paste the registration URL or full key shown by tailscale up."
+              />
+            </>
+          )}
           <Select
             required
             label="Owner"

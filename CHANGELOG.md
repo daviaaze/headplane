@@ -1,5 +1,9 @@
 # Next
 
+## Changes
+
+- A reverse proxy can route the registration link printed by `tailscale up` to Headplane. After signing in, an authorized user can choose an owner and register the device without copying its key.
+
 # 0.8.2 (October 22, 2026)
 
 This release contains an important security update for Headplane that protects against the [compromised eMudhra intermediate CAs](https://emudhra.com/en/post/certificate-security-incident) with Node.js 24.22.1 and Go 1.27.3. Any native installations should also upgrade to these versions and rebuild the agent.
