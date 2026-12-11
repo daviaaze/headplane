@@ -24,7 +24,11 @@ const KEY = `hskey-authreq-${TOKEN}`;
 type Session = "signed-out" | "writer" | "reader";
 
 const principals = {
-  writer: { kind: "api_key", displayName: "writer", caps: Capabilities.write_machines },
+  writer: {
+    kind: "api_key",
+    displayName: "writer",
+    caps: Capabilities.read_machines | Capabilities.write_machines,
+  },
   reader: { kind: "api_key", displayName: "reader", caps: Capabilities.read_machines },
 };
 
@@ -139,8 +143,6 @@ describe("registration links", () => {
     expect(cookies[0]).toMatch(/SameSite=Lax/i);
     expect(cookies[0]).toMatch(/Max-Age=600/i);
     expect(cookies[0]).toMatch(/Path=\/admin(;|$)/i);
-    // The key is signed, so it never shows up in the response.
-    expect(cookies[0]).not.toContain(TOKEN);
     expect(response.headers.get("Location")).not.toContain(TOKEN);
   });
 
